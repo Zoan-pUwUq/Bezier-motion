@@ -1,0 +1,213 @@
+{
+  "python": "3.14.10",
+  "numpy": "2.5.5",
+  "scipy": "1.18.1",
+  "platform": "Linux-6.18.65-1-lts-x86_64-with-glibc2.44",
+  "panels": [
+    4,
+    8,
+    16,
+    32,
+    64
+  ],
+  "samples": 81,
+  "repeats": 5,
+  "duration": 5,
+  "timing": "Median wall seconds; build includes Golub-Welsch, g and cumulative table. Lookup batch includes motion_parameters at all fixed timestamps. Reference, metrics, plotting, CSV and imports excluded. No warmup; caches are not flushed.",
+  "counts": "g counts are scalar abscissas per build and across timed repeats. Shared rule endpoints reused. Reference calls cached and counted separately.",
+  "speed": "CV uses independently integrated arc increments / fixed delta_tau, not chords. CV=0 by convention for stationary curve; it does not imply nonzero speed.",
+  "reference": {
+    "uniform_line": {
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          2.0,
+          0.0
+        ],
+        [
+          3.0,
+          0.0
+        ]
+      ],
+      "length": 3.0,
+      "loose_tolerance": 1e-09,
+      "tight_tolerance": 1e-12,
+      "max_arc_change": 0.0,
+      "max_inverse_t_change": 0.0,
+      "stability_check_passed": true,
+      "stability_arc_threshold": 1.5e-07,
+      "stability_t_threshold": 5e-08,
+      "tight_reference_g_evaluations": 5019,
+      "loose_reference_g_evaluations": 3843,
+      "reference_seconds": 0.22849700101141934,
+      "quad_max_reported_error": 3.3306690738754696e-14
+    },
+    "nonuniform_line": {
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.05,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ],
+        [
+          3.0,
+          0.0
+        ]
+      ],
+      "length": 3.0,
+      "loose_tolerance": 1e-09,
+      "tight_tolerance": 1e-12,
+      "max_arc_change": 0.0,
+      "max_inverse_t_change": 4.593877500624899e-10,
+      "stability_check_passed": true,
+      "stability_arc_threshold": 1.5e-07,
+      "stability_t_threshold": 5e-08,
+      "tight_reference_g_evaluations": 41517,
+      "loose_reference_g_evaluations": 38199,
+      "reference_seconds": 1.537073893006891,
+      "quad_max_reported_error": 3.3306690738754696e-14
+    },
+    "s_curve": {
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.5,
+          3.0
+        ],
+        [
+          2.5,
+          -2.0
+        ],
+        [
+          3.0,
+          1.0
+        ]
+      ],
+      "length": 4.60500856721489,
+      "loose_tolerance": 1e-09,
+      "tight_tolerance": 1e-12,
+      "max_arc_change": 5.835776306639673e-11,
+      "max_inverse_t_change": 4.3059000809364534e-10,
+      "stability_check_passed": true,
+      "stability_arc_threshold": 2.3025042836074448e-07,
+      "stability_t_threshold": 5e-08,
+      "tight_reference_g_evaluations": 240345,
+      "loose_reference_g_evaluations": 155988,
+      "reference_seconds": 6.941743879993737,
+      "quad_max_reported_error": 3.90321631080398e-12
+    },
+    "loop": {
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          3.0,
+          4.0
+        ],
+        [
+          -3.0,
+          4.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "length": 7.390809414777491,
+      "loose_tolerance": 1e-09,
+      "tight_tolerance": 1e-12,
+      "max_arc_change": 5.622169396701793e-12,
+      "max_inverse_t_change": 4.046438739635505e-10,
+      "stability_check_passed": true,
+      "stability_arc_threshold": 3.6954047073887454e-07,
+      "stability_t_threshold": 5e-08,
+      "tight_reference_g_evaluations": 161805,
+      "loose_reference_g_evaluations": 82929,
+      "reference_seconds": 4.288976104995527,
+      "quad_max_reported_error": 6.412778156559358e-12
+    },
+    "cusp": {
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          -1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "length": 1.1547005383792515,
+      "loose_tolerance": 1e-09,
+      "tight_tolerance": 1e-12,
+      "max_arc_change": 0.0,
+      "max_inverse_t_change": 1.1322867088381372e-09,
+      "stability_check_passed": true,
+      "stability_arc_threshold": 5.773502691896257e-08,
+      "stability_t_threshold": 5e-08,
+      "tight_reference_g_evaluations": 109725,
+      "loose_reference_g_evaluations": 90657,
+      "reference_seconds": 3.575834217001102,
+      "quad_max_reported_error": 1.2819751242557093e-14
+    },
+    "stationary": {
+      "points": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "length": 0.0,
+      "loose_tolerance": 1e-09,
+      "tight_tolerance": 1e-12,
+      "max_arc_change": 0.0,
+      "max_inverse_t_change": 0.0,
+      "stability_check_passed": true,
+      "stability_arc_threshold": 5e-08,
+      "stability_t_threshold": 5e-08,
+      "tight_reference_g_evaluations": 2688,
+      "loose_reference_g_evaluations": 21,
+      "reference_seconds": 0.08758508799292031,
+      "quad_max_reported_error": 0.0
+    }
+  }
+}

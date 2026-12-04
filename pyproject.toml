@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bezier-motion-lab"
+version = "0.1.0"
+description = "Cubic Bezier arc-length motion and numerical quadrature lab"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "scipy>=1.10", "matplotlib>=3.7"]
+
+[project.scripts]
+bezier-lab = "bezier_motion.gui:main"
+bezier-benchmark = "bezier_motion.benchmark:main"
+
+[tool.setuptools.packages.find]
+include = ["bezier_motion*"]

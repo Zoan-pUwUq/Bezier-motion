@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+.mplconfig/
+
+# Local workspace settings
+/.aws/
+/.codex/
+/.agents/
+
+# Local course documents
+/REPORT.md
+/Introduction to Scientific Computing and Data Analysis - Mark_H_Holmes-Introduction_to_Scientific_Computing-EN-trang-2.pdf

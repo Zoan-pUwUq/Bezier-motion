@@ -1,340 +1,275 @@
 # Bézier Motion Lab
 
-An interactive Python project for a **Scientific Computing** course: reshape a cubic Bézier curve, compare two ways of moving along it, and measure how numerical integration affects the result.
+Đồ án môn **Tính toán khoa học**: mô phỏng chuyển động trên một đường cong Bézier bậc ba (cubic Bézier curve) và khảo sát ảnh hưởng của phương pháp tích phân số (numerical integration) đến chất lượng chuyển động. Cơ sở lý thuyết là Mục 6.4, *Methods Based on Precision*, trong giáo trình của Holmes [1].
 
-Both markers follow the same curve and share a completion time:
+Hai điểm chuyển động trên cùng một đường cong và cùng về đích sau thời gian $T$:
 
-- **Orange — uniform parameter:** advances the curve parameter `t` uniformly. Its speed generally varies.
-- **Blue — arc-length lookup:** advances the commanded distance uniformly and uses an inverse lookup table to find `t`. Its speed is approximately constant, with accuracy limited by integration and interpolation.
+- **Cam — tham số đều (uniform parameter):** tham số $t$ tăng tuyến tính theo thời gian; tốc độ thực nói chung thay đổi.
+- **Xanh dương — tra bảng độ dài cung (arc-length lookup):** quãng đường mục tiêu tăng tuyến tính theo thời gian, $t$ được suy ra bằng cách tra ngược (inverse lookup) bảng độ dài cung; tốc độ xấp xỉ hằng số, với độ chính xác phụ thuộc vào sai số tích phân và sai số nội suy.
 
-The numerical focus is Gauss–Legendre quadrature, including a Golub–Welsch implementation, compared with the trapezoidal and Simpson rules. The theoretical starting point is Section 6.4, *Methods Based on Precision*, in Mark H. Holmes’s *Introduction to Scientific Computing and Data Analysis* (Springer, 2016).
+Trọng tâm số học là công thức cầu phương Gauss–Legendre (Gauss–Legendre quadrature), với nút và trọng số (nodes and weights) được tính bằng thuật toán Golub–Welsch, so sánh với công thức hình thang (trapezoidal rule) và công thức Simpson (Simpson's rule).
 
-![Bézier Motion Lab interface showing control points, two markers, speed profiles, and numerical controls](results/gui.png)
+![Giao diện trên trình duyệt: đường cong chữ S tại τ = 0,7 s, chấm cam (tham số đều) đi trước chấm xanh (tra bảng độ dài cung); bên dưới là đồ thị tốc độ tức thời, bên phải là các điều khiển và kết quả](results/web.png)
 
-## Contents
+## Cài đặt
 
-- [Features](#features)
-- [Installation](#installation)
-- [Using the application](#using-the-application)
-- [Mathematical background](#mathematical-background)
-- [Numerical methods](#numerical-methods)
-- [Benchmarking](#benchmarking)
-- [Saved results](#saved-results)
-- [Python API and verification](#python-api-and-verification)
-- [Project structure](#project-structure)
-- [Limitations](#limitations)
-- [References](#references)
-
-## Features
-
-- Drag four control points of a single planar cubic Bézier curve.
-- Compare uniform-parameter motion with approximate constant-speed motion over the same duration.
-- Switch between Gauss–Legendre with one or two nodes, the trapezoidal rule, and Simpson’s rule.
-- Adjust the number of integration panels and the completion time.
-- Inspect instantaneous speed profiles and the observed gap between animation updates.
-- Run benchmarks independently of the GUI, exporting CSV data, reference metadata, and plots.
-- Validate against analytic examples and independent adaptive integration with bracketed root finding.
-- Use the numerical core from Python without importing the GUI.
-
-## Installation
-
-### Requirements
-
-| Dependency | Minimum version | Role |
-|---|---|---|
-| Python | 3.10 | Runtime |
-| NumPy | 1.24 | Array operations and curve evaluation |
-| SciPy | 1.10 | Eigensolver, reference integration, and root finding |
-| Matplotlib | 3.7 | Desktop interface and benchmark plots |
-
-Interactive use requires a desktop session. Benchmarks and image export can run without a display.
-
-### Set up the environment
-
-After cloning or downloading the repository, open a terminal in its root directory and create a virtual environment:
+Yêu cầu: Python ≥ 3.10, NumPy ≥ 1.24, SciPy ≥ 1.10, Matplotlib ≥ 3.7. Giao diện desktop cần môi trường đồ họa, giao diện trên trình duyệt cần một trình duyệt web; benchmark và chức năng xuất ảnh chạy được mà không cần màn hình.
 
 ```bash
 python -m venv .venv
-```
-
-Activate it on Linux or macOS:
-
-```bash
-source .venv/bin/activate
-```
-
-Or in Windows PowerShell:
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-Install the project and its Python dependencies:
-
-```bash
+source .venv/bin/activate          # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 python -m pip install -e .
 ```
 
-The editable installation also provides the `bezier-lab` and `bezier-benchmark` commands. Run the examples below with this environment activated.
+Quá trình cài đặt tạo thêm ba lệnh `bezier-lab`, `bezier-web` và `bezier-benchmark`. Nếu các lệnh này báo `No module named 'bezier_motion'` (gặp trên macOS với Python 3.14 khi hệ thống đánh dấu ẩn các tệp trong `.venv`), hãy dùng dạng `python -m ...` và chạy từ thư mục gốc của repo.
 
-## Using the application
+## Sử dụng giao diện
 
-Launch the desktop interface:
+Dự án có hai giao diện dùng chung phần tính toán: giao diện trên trình duyệt và giao diện desktop Matplotlib. Cả hai khởi đầu với đường cong chữ S, Gauss 2 điểm, $m = 64$, $T = 5$ s.
 
-```bash
-python -m bezier_motion
-```
-
-Equivalent installed command:
+### Giao diện trên trình duyệt
 
 ```bash
-bezier-lab
+python -m bezier_motion.web                     # hoặc: bezier-web
+python -m bezier_motion.web --port 8080         # chọn cổng khác
+python -m bezier_motion.web --no-browser        # chỉ in địa chỉ, không tự mở trình duyệt
 ```
 
-The initial configuration is the S-shaped curve, Gauss 2, `m = 64`, and `T = 5` seconds.
+Lệnh này chạy một máy chủ cục bộ tại `127.0.0.1` (cổng 8000, hoặc một cổng trống nếu cổng này đang bận) rồi mở trang trong trình duyệt; dừng máy chủ bằng Ctrl+C. Mọi kết quả số vẫn do các module Python tính. Trang web chỉ vẽ, nhận thao tác và phát lại chuyển động đã được Python lấy mẫu tại 1001 thời điểm.
 
-| Control | Behavior |
+| Điều khiển | Tác dụng |
 |---|---|
-| Drag `P0` … `P3` with the left mouse button | Reshape the curve; playback stops and returns to the start. Geometry updates while dragging; the arc-length table and speed plot update on release. |
-| **Play / Pause** | Start, pause, or resume playback; start again after completion. |
-| **Restart** | Return to the start, preserving whether playback is running. |
-| **m panels** | Choose 4–512 uniform parameter intervals; rebuild the table and reset playback time. |
-| **T [s]** | Choose a shared completion time of 1–20 seconds, in increments of 0.25 seconds; reset playback time. |
-| Method selector | Choose Gauss 1, Gauss 2, Trapezoid, or Simpson; rebuild and reset playback time. |
+| Menu **Đường cong** và nút **Đặt lại** | Chọn một trong sáu đường cong mẫu, hoặc đưa các điểm về đường cong mẫu đang chọn. Bảng bên dưới hiển thị tọa độ hiện tại của `P0`…`P3`. |
+| Kéo `P0`…`P3` | Thay đổi hình dạng; chuyển động dừng và trở về thời điểm 0. Đồ thị tốc độ và kết quả cập nhật ngay trong lúc kéo. Giữ <kbd>Shift</kbd> để điểm bám lưới. |
+| Nút **Gauss 1**, **Gauss 2**, **Hình thang**, **Simpson** | Chọn công thức tích phân; dòng mô tả bên dưới cho biết bậc chính xác và số lần tính $g$. |
+| Thanh trượt **m** và **T** | Số đoạn con, từ 4 đến 512; thời gian hoàn thành, từ 1 đến 20 s, bước 0,25 s. |
+| **Chạy / Tạm dừng** (<kbd>Space</kbd>), **Về đầu** (<kbd>R</kbd>) | Như **Play / Pause** và **Restart** của giao diện desktop. |
 
-The target speed is derived from the estimated total length: `v_target = L_est / T`. The speed plot uses the chain rule for the implemented motion, rather than distances between rendered marker positions. At lookup knots it uses a one-sided derivative; endpoint values describe motion approaching completion.
+Khung **Kết quả** hiển thị $L_\text{est}$, $v$, số lần tính $g$, $q$, cùng tham số $t$ tra được và quãng đường mục tiêu $s$ tại thời điểm hiện tại. Đồ thị tốc độ tức thời nằm ngay dưới hình, có vạch chỉ thời điểm hiện tại.
 
-Playback uses a monotonic clock. The GUI requests updates every 20 ms, but simulation time comes from elapsed time, not a frame counter. Actual update intervals depend on system load.
-
-### Export an image without a display
+### Giao diện desktop (Matplotlib)
 
 ```bash
-python -m bezier_motion --snapshot gui-preview.png
+python -m bezier_motion                         # hoặc: bezier-lab
+python -m bezier_motion --backend TkAgg         # chỉ định backend Matplotlib
+python -m bezier_motion --snapshot preview.png  # lưu ảnh giao diện ban đầu rồi thoát
 ```
 
-This saves the initial interface and exits. The destination’s parent directory must already exist.
+![Giao diện desktop Matplotlib: điểm điều khiển, hai điểm chuyển động, đồ thị tốc độ và các điều khiển số](results/gui.png)
 
-Show all GUI options with:
+| Điều khiển | Tác dụng |
+|---|---|
+| Kéo `P0`…`P3` (chuột trái) | Thay đổi hình dạng đường cong; chuyển động dừng và trở về thời điểm 0. Hình học cập nhật trong khi kéo; bảng độ dài cung và đồ thị tốc độ cập nhật khi thả chuột. |
+| **Play / Pause** | Chạy, tạm dừng hoặc tiếp tục; chạy lại từ đầu nếu đã kết thúc. |
+| **Restart** | Trở về thời điểm 0, giữ nguyên trạng thái chạy hoặc dừng. |
+| **m panels** | Số đoạn con, từ 4 đến 512. |
+| **T [s]** | Thời gian hoàn thành, từ 1 đến 20 s, bước 0,25 s. |
+| Chọn công thức | Gauss 1, Gauss 2, Trapezoid (hình thang), Simpson. |
 
-```bash
-python -m bezier_motion --help
-```
+### Đặc điểm chung
 
-## Mathematical background
+Ở cả hai giao diện, khi thay đổi $m$, $T$ hoặc công thức, chương trình dựng lại bảng và đặt thời gian về 0. Thời gian mô phỏng được đọc từ đồng hồ đơn điệu (monotonic clock), không phụ thuộc số khung hình: giao diện desktop yêu cầu cập nhật mỗi 20 ms, giao diện trình duyệt cập nhật theo tần số làm tươi của màn hình, còn khoảng cách thực tế phụ thuộc tải hệ thống. Đồ thị tốc độ được tính bằng quy tắc đạo hàm hàm hợp (chain rule), không suy ra từ khoảng cách giữa các vị trí đã vẽ; tại các nút của bảng tra, chương trình dùng đạo hàm một phía (one-sided derivative).
 
-### Curve and arc length
+## Cơ sở toán học
 
-For control points $P_0,P_1,P_2,P_3\in\mathbb{R}^2$, the cubic Bézier curve is
+### Đường cong và độ dài cung
+
+Với các điểm điều khiển (control points) $P_0, P_1, P_2, P_3 \in \mathbb{R}^2$:
 
 $$
-B(t)=(1-t)^3P_0+3(1-t)^2tP_1+3(1-t)t^2P_2+t^3P_3,\qquad t\in[0,1].
+B(t)=(1-t)^3P_0+3(1-t)^2tP_1+3(1-t)t^2P_2+t^3P_3,\qquad t\in[0,1],
 $$
-
-Its derivative is
 
 $$
 B'(t)=3(1-t)^2(P_1-P_0)+6(1-t)t(P_2-P_1)+3t^2(P_3-P_2).
 $$
 
-Define the arc-length integrand and cumulative length by
+Hàm dưới dấu tích phân (integrand), độ dài cung tích lũy (cumulative arc length) và độ dài toàn phần lần lượt là
 
 $$
 g(t)=\lVert B'(t)\rVert_2,\qquad s(t)=\int_0^t g(u)\,du,\qquad L=s(1).
 $$
 
-| Symbol | Meaning |
+Tham số $t$ không phải là thời gian. Vì $g(t)$ nói chung không phải hằng số, việc cho $t$ tăng đều không tạo ra tốc độ đều.
+
+| Ký hiệu | Ý nghĩa |
 |---|---|
-| `t` | Curve parameter in `[0, 1]` |
-| `tau` | Simulation time in seconds |
-| `m` | Number of uniform integration panels over the parameter domain |
-| `q` | Number of Gauss nodes per panel |
-| `L_est` | Total length estimated by the selected quadrature rule |
-| `T` | Shared completion time |
-| `v_target` | Commanded speed, `L_est / T` |
+| $t$ | Tham số đường cong, $t\in[0,1]$ |
+| $\tau$ | Thời gian mô phỏng (s) |
+| $m$ | Số đoạn con (panel) đều trên miền tham số |
+| $q$ | Số nút Gauss trên mỗi đoạn con |
+| $L_\text{est}$ | Độ dài toàn phần ước lượng bằng công thức đã chọn |
+| $T$ | Thời gian hoàn thành chung của hai điểm |
+| $v$ | Tốc độ mục tiêu, $v = L_\text{est}/T$ |
 
-The curve parameter `t` is not simulation time. Increasing `t` uniformly generally does not produce constant speed because `g(t)` varies.
+### Từ thời gian đến vị trí
 
-### From elapsed time to position
-
-The algorithm partitions `[0, 1]` into `m` equal panels, integrates `g` on each panel, and stores cumulative lengths at the panel boundaries. Linear interpolation of the inverse table maps a target distance to a parameter value.
-
-For nonnegative elapsed time:
+Đoạn $[0,1]$ được chia thành $m$ đoạn con bằng nhau. Tích phân của $g$ trên từng đoạn con được cộng dồn thành bảng $(t_i, s_i)$, $i = 0,\dots,m$. Vì $s$ đơn điệu không giảm, ánh xạ ngược $s \mapsto t$ được xấp xỉ bằng nội suy tuyến tính (linear interpolation) trên bảng này. Với $\tau \ge 0$:
 
 ```text
-f = min(tau / T, 1)
-v_target = L_est / T
-
-t_uniform = f
-s_target = min(v_target * tau, L_est)
-t_arc = inverse_lookup(s_target)
-
-orange_position = B(t_uniform)
-blue_position = B(t_arc)
+f         = min(τ/T, 1)
+t_uniform = f                           → điểm cam:       B(t_uniform)
+s_target  = f · L_est = min(v·τ, L_est)
+t_arc     = inverse_lookup(s_target)    → điểm xanh dương: B(t_arc)
 ```
 
-For a nonzero length estimate, both trajectories reach `P3` at `tau = T`. The blue marker follows a uniformly increasing **target distance**; `s_target` is not an independently verified measurement of distance traveled.
+Khi $L_\text{est} > 0$, cả hai điểm đến $P_3$ tại $\tau = T$. Lưu ý rằng $s_\text{target}$ là quãng đường *được ra lệnh*, chưa được kiểm chứng độc lập là quãng đường thực sự đã đi. Với đường cong suy biến (degenerate curve) có $L = 0$, cả hai điểm đứng yên và chương trình không phải tính $0/0$.
 
-For a curve with positive length, speed and duration satisfy $T=L/v$. The application takes `T` as input and derives speed using `L_est`. A stationary curve has zero length and both markers remain in place; `T` then serves only as a playback duration, without evaluating `0/0`.
+## Phương pháp số
 
-## Numerical methods
+### Các công thức cầu phương tổng hợp (composite quadrature rules)
 
-All production quadrature rules use a uniform parameter partition. Endpoint samples are reused where applicable.
+Mọi công thức đều dùng phân hoạch đều (uniform partition); điểm mút chung của hai đoạn con kề nhau chỉ được tính một lần.
 
-| Rule | Samples on each panel | Polynomial precision | Total evaluations of `g` per table build |
+| Công thức | Điểm lấy mẫu trên mỗi đoạn con | Bậc chính xác đại số (degree of precision) | Số lần tính $g$ |
 |---|---|---:|---:|
-| Gauss 1 | One interior node; midpoint rule | Degree 1 | `m` |
-| Gauss 2 | Two interior nodes | Degree 3 | `2m` |
-| Trapezoidal | Two endpoints | Degree 1 | `m + 1` |
-| Simpson | Endpoints and midpoint | Degree 3 | `2m + 1` |
+| Gauss 1 (công thức trung điểm, midpoint rule) | 1 nút trong | 1 | $m$ |
+| Gauss 2 | 2 nút trong | 3 | $2m$ |
+| Hình thang | 2 điểm mút | 1 | $m+1$ |
+| Simpson | 2 điểm mút và trung điểm | 3 | $2m+1$ |
 
-Simpson’s rule is applied separately to each of the `m` panels using its midpoint. Consequently, `m` does not need to be even. Counts refer to scalar sampling points, including when many points are evaluated in one vectorized Python call.
+Công thức Simpson được áp dụng trên từng đoạn con với trung điểm của chính đoạn đó, nên $m$ không cần là số chẵn.
 
-### Golub–Welsch
+### Thuật toán Golub–Welsch
 
-The project constructs the Legendre Jacobi matrix itself. It has zero diagonal and off-diagonal entries
+Nút và trọng số Gauss–Legendre $q$ điểm trên $[-1,1]$ được xác định từ ma trận Jacobi ba đường chéo đối xứng (symmetric tridiagonal Jacobi matrix), với đường chéo chính bằng 0 và các phần tử ngoài đường chéo
 
 $$
 \beta_k=\frac{k}{\sqrt{4k^2-1}},\qquad k=1,\ldots,q-1.
 $$
 
-SciPy’s `eigh_tridiagonal` solves this symmetric eigenvalue problem. The eigenvalues are the nodes $x_i$ on `[-1, 1]`; for normalized eigenvectors $V$, the weights are $w_i=2V_{0i}^2$. The one-node case is handled directly with node 0 and weight 2. Nodes and weights are mapped to each integration panel.
+Các trị riêng (eigenvalues) của ma trận là các nút $x_i$; nếu $V$ là ma trận các vectơ riêng (eigenvectors) chuẩn hóa thì trọng số là $w_i = 2V_{0i}^2$. Bài toán trị riêng được giải bằng `scipy.linalg.eigh_tridiagonal`; riêng trường hợp $q = 1$ được xử lý trực tiếp ($x_1 = 0$, $w_1 = 2$). Trên đoạn con $[a,b]$, mỗi nút được biến đổi thành $\tfrac{a+b}{2}+\tfrac{b-a}{2}x_i$ và mỗi trọng số được nhân với $\tfrac{b-a}{2}$. Ví dụ, với $q = 2$: $x_{1,2} = \pm 1/\sqrt{3}$ và $w_1 = w_2 = 1$.
 
-For `q = 2`, the nodes are $\pm 1/\sqrt{3}$ and both weights are 1. On a panel $[a,b]$, each node becomes $(a+b)/2+(b-a)x_i/2$ and each weight is multiplied by $(b-a)/2$.
+Hàm `golub_welsch(q)` nhận mọi số nguyên dương $q$; giao diện và benchmark chỉ so sánh $q = 1$ và $q = 2$.
 
-This is a Golub–Welsch implementation using a library eigensolver; it does not replace the construction with `leggauss`. The Python function supports any positive integer `q`, while the GUI and benchmark compare `q = 1` and `q = 2`.
+### Bậc chính xác và sai số
 
-### Precision and error
-
-In exact arithmetic, a `q`-node Gauss–Legendre rule integrates polynomials of degree at most `2q - 1` exactly. For a sufficiently smooth integrand on a panel of width $h$, the one- and two-node remainders are
+Công thức Gauss–Legendre $q$ điểm tích phân đúng mọi đa thức có bậc không vượt quá $2q-1$. Trên một đoạn con độ dài $h$, nếu $g$ đủ trơn thì phần dư (remainder) của công thức 1 điểm và 2 điểm là
 
 $$
 I-Q_1=\frac{h^3}{24}g''(\xi_1),\qquad
 I-Q_2=\frac{h^5}{4320}g^{(4)}(\xi_2),
 $$
 
-for suitable points inside that panel. Under the required smoothness assumptions, the composite errors are of order $O(m^{-2})$ and $O(m^{-4})$, respectively. The trapezoidal rule has order 2 and Simpson’s rule has order 4 under their corresponding assumptions.
+với $\xi_1, \xi_2$ thuộc đoạn con đó. Do đó, sai số của công thức tổng hợp tương ứng là $O(m^{-2})$ và $O(m^{-4})$. Với các giả thiết độ trơn tương ứng, công thức hình thang có bậc 2 và công thức Simpson có bậc 4.
 
-Although `B'(t)` is quadratic, its norm is generally the square root of a quartic polynomial. Thus, `g(t)` is generally not a polynomial covered by the precision guarantee. At stationary parameters where `B'(t) = 0`, `g` may lose smoothness and the usual convergence orders may not apply.
+Cần lưu ý rằng $B'(t)$ là đa thức bậc hai, nhưng $g(t) = \lVert B'(t)\rVert$ nói chung là căn bậc hai của một đa thức bậc bốn, nên không thuộc lớp hàm được tích phân đúng. Tại các điểm dừng (stationary points), nơi $B'(t) = 0$, $g$ có thể mất tính trơn và các bậc hội tụ (order of convergence) nêu trên có thể không còn đạt được.
 
-## Benchmarking
+## Thực nghiệm (benchmark)
 
-The benchmark runs independently of the GUI and does not need a desktop. To reproduce the default experiment while keeping the supplied results intact:
-
-```bash
-python -m bezier_motion.benchmark --output results_reproduced
-```
-
-Equivalent installed command:
+Benchmark chạy độc lập với giao diện và không cần màn hình. Để giữ nguyên kết quả có sẵn trong `results/`, hãy ghi ra một thư mục khác:
 
 ```bash
-bezier-benchmark --output results_reproduced
+python -m bezier_motion.benchmark --output results_reproduced   # hoặc: bezier-benchmark ...
 ```
 
-### Options and examples
-
-| Option | Default | Purpose |
+| Tùy chọn | Mặc định | Ý nghĩa |
 |---|---|---|
-| `--output` | `results` | Destination directory; created if needed |
-| `--m` | `4 8 16 32 64` | Positive panel counts to compare |
-| `--samples` | `81` | Fixed time samples, including both endpoints; at least 3 |
-| `--repeats` | `5` | Positive repetition count for each timing measurement |
-| `--duration` | `5` | Positive shared completion time in seconds |
-| `--curves` | All six curves | Select one or more named cases |
-| `--no-plots` | Disabled | Export data without generating plots |
+| `--output` | `results` | Thư mục đầu ra; tự tạo nếu chưa có, tệp trùng tên sẽ bị ghi đè |
+| `--m` | `4 8 16 32 64` | Các giá trị số đoạn con |
+| `--samples` | `81` | Số thời điểm lấy mẫu, kể cả hai đầu mút (tối thiểu 3) |
+| `--repeats` | `5` | Số lần lặp khi đo thời gian |
+| `--duration` | `5` | Thời gian hoàn thành $T$ (s) |
+| `--curves` | cả sáu | Chọn một hoặc nhiều đường cong mẫu |
+| `--no-plots` | tắt | Chỉ xuất dữ liệu, không vẽ đồ thị |
 
-Compare finer grids and more time samples:
+Ví dụ: `python -m bezier_motion.benchmark --curves s_curve cusp --m 8 32 128 --no-plots --output results_small`.
 
-```bash
-python -m bezier_motion.benchmark --m 8 32 128 --samples 101 --repeats 7 --duration 5 --output results_custom
-```
+### Các đường cong mẫu
 
-Run a smaller experiment without plots:
-
-```bash
-python -m bezier_motion.benchmark --curves s_curve cusp --m 8 32 --no-plots --output results_small
-```
-
-Use `python -m bezier_motion.benchmark --help` for the CLI reference. Each run replaces matching output files in its destination directory; choose a new directory to retain earlier measurements.
-
-### Benchmark cases
-
-| Case | Purpose |
+| Tên | Mục đích |
 |---|---|
-| `uniform_line` | Analytic baseline: `B(t) = (3t, 0)`, `s(t) = 3t`, `L = 3` |
-| `nonuniform_line` | Straight geometry with nonuniform parameterization; `L = 3`, but inverse interpolation still matters |
-| `s_curve` | General planar curve with varying parameter speed |
-| `loop` | Closed curve whose traveled arc length differs from displacement |
-| `cusp` | Collinear curve with reversals and stationary parameters; `L = 2 sqrt(3) / 3` |
-| `stationary` | Four coincident points; zero-length edge case |
+| `uniform_line` | Đối chứng giải tích: $B(t) = (3t, 0)$, $s(t) = 3t$, $L = 3$ |
+| `nonuniform_line` | Đoạn thẳng với tham số hóa không đều: $L = 3$, nhưng sai số nội suy ngược vẫn xuất hiện |
+| `s_curve` | Đường cong phẳng tổng quát, tốc độ theo tham số biến thiên |
+| `loop` | Đường cong khép kín: độ dài cung khác độ dời (displacement) |
+| `cusp` | Bốn điểm thẳng hàng; đường cong đổi chiều và có điểm dừng; $L = 2\sqrt{3}/3$ |
+| `stationary` | Bốn điểm trùng nhau; trường hợp suy biến $L = 0$ |
 
-### Independent reference
+### Lời giải tham chiếu (reference solution)
 
-Reference arc lengths use adaptive `scipy.integrate.quad`; inverse reference values use `scipy.optimize.brentq` with the bracket `[0, 1]`. Stationary parameters are supplied as integration breakpoints. This path is independent of the production quadrature and lookup table, and integration warnings are treated as errors.
+Lời giải tham chiếu hoàn toàn độc lập với các công thức cầu phương và bảng tra của chương trình. Độ dài cung được tính bằng tích phân thích nghi (adaptive quadrature) `scipy.integrate.quad`, trong đó các điểm dừng được truyền vào làm điểm chia (breakpoints) và mọi cảnh báo tích phân được coi là lỗi. Tham số ngược được tìm bằng phương pháp Brent (`scipy.optimize.brentq`) với khoảng chứa nghiệm (bracket) $[0,1]$.
 
-The reference is evaluated with absolute and relative tolerances of `1e-9`, then `1e-12`, with corresponding root-finding tolerances. The benchmark records changes in arc lengths at evaluated parameters and in inverse parameters at the fixed reference targets. Its stability thresholds are `50e-9 * max(1, L_ref)` for arc length and `50e-9` for the parameter. A failed stability check raises an error after the output files have been written for inspection. This is a numerical stability check, not a rigorous error certificate.
+Mỗi đường cong được tính với hai mức dung sai (tolerance), $10^{-9}$ và $10^{-12}$. Tham chiếu được coi là ổn định nếu độ dài cung thay đổi không quá $5\cdot10^{-8}\max(1, L_\text{ref})$ và tham số ngược thay đổi không quá $5\cdot10^{-8}$ giữa hai mức. Nếu kiểm tra thất bại, chương trình vẫn ghi các tệp kết quả để người dùng xem xét rồi mới báo lỗi. Đây là kiểm tra tính ổn định số (numerical stability), không phải chứng nhận chặt chẽ về sai số.
 
-### Output files and metrics
+### Đầu ra và các đại lượng đo
 
-| Output | Contents |
+| Tệp | Nội dung |
 |---|---|
-| `summary.csv` | One row per curve/method/panel-count configuration: errors, evaluation counts, speed variation, and timings |
-| `motion.csv` | Values at each fixed time: parameters, target and reference distances, and signed error components |
-| `metadata.json` | Library versions, platform, settings, control points, reference tolerances, stability checks, and reference costs |
-| `<curve>.png` | Four plots per curve: length error, motion arc error, build time, and interpolation-only error |
+| `summary.csv` | Mỗi dòng ứng với một cấu hình (đường cong, công thức, $m$): sai số, số lần tính $g$, độ đều của tốc độ, thời gian chạy |
+| `motion.csv` | Giá trị tại từng thời điểm lấy mẫu: tham số, quãng đường mục tiêu và tham chiếu, các thành phần sai số có dấu |
+| `metadata.json` | Phiên bản thư viện, nền tảng, thiết lập, điểm điều khiển, dung sai và kết quả kiểm tra tham chiếu |
+| `<curve>.png` | Bốn đồ thị: sai số độ dài, sai số chuyển động và thời gian dựng bảng (theo số lần tính $g$); sai số chỉ do nội suy (theo $m$) |
 
-The principal error columns are:
+Ký hiệu $f = \tau/T$, $s_\text{ref}$ là độ dài cung tham chiếu và $t_\text{arc}$ là tham số tra được từ bảng:
 
-| Metric | Interpretation |
-|---|---|
-| `length_abs_error` | Absolute difference between `L_est` and `L_ref` |
-| `quadrature_table_max_error` | Maximum cumulative quadrature error at table boundaries |
-| `inverse_residual_max` | Maximum absolute difference between verified arc length at the lookup parameter and `s_target`; includes table and inverse-interpolation effects |
-| `interpolation_only_max_error` | Inverse-interpolation error using reference lengths at the same table boundaries, isolating interpolation from production quadrature |
-| `target_bias_max` | Maximum absolute difference between `f * L_est` and `f * L_ref`, where `f = tau / T` |
-| `motion_arc_max_error` | Maximum absolute difference between verified arc length at the lookup parameter and the ideal `f * L_ref` |
-| `position_max_error` | Maximum Euclidean distance from the reference constant-speed position |
-| `arc_speed_cv`, `uniform_t_speed_cv` | Coefficient of variation of average speeds over fixed time intervals; smaller values indicate more uniform interval speeds |
+| Cột | Định nghĩa | Ý nghĩa |
+|---|---|---|
+| `length_abs_error` | $\lvert L_\text{est} - L_\text{ref}\rvert$ | Sai số độ dài toàn phần |
+| `quadrature_table_max_error` | $\max_i \lvert s_i - s_\text{ref}(t_i)\rvert$ | Sai số tích phân tích lũy tại các nút của bảng |
+| `inverse_residual_max` | $\max \lvert s_\text{ref}(t_\text{arc}) - s_\text{target}\rvert$ | Gồm sai số của bảng và sai số nội suy ngược |
+| `interpolation_only_max_error` | $\max \lvert s_\text{ref}(\tilde t) - fL_\text{ref}\rvert$ | $\tilde t$ tra từ bảng dựng bằng $s_\text{ref}$ tại cùng các nút: tách riêng sai số nội suy |
+| `target_bias_max` | $\max \lvert fL_\text{est} - fL_\text{ref}\rvert$ | Sai lệch mục tiêu do $L_\text{est}$ không chính xác |
+| `motion_arc_max_error` | $\max \lvert s_\text{ref}(t_\text{arc}) - fL_\text{ref}\rvert$ | Sai số chuyển động tổng |
+| `position_max_error` | $\max \lVert B(t_\text{arc}) - B(t_\text{ref})\rVert$ | Khoảng cách tới vị trí lý tưởng có tốc độ không đổi |
+| `arc_speed_cv`, `uniform_t_speed_cv` | Hệ số biến thiên (coefficient of variation, CV) | Độ đều của tốc độ trung bình trên các khoảng thời gian; càng nhỏ càng đều |
 
-At each time sample, the signed errors satisfy
+Tại mỗi thời điểm, các sai số có dấu thỏa mãn `total_arc_error = inverse_residual + target_bias`; tuy nhiên giá trị lớn nhất của từng thành phần không nhất thiết cộng lại bằng giá trị lớn nhất của sai số tổng. CV được tính từ số gia độ dài cung tham chiếu chia cho $\Delta\tau$, không dùng độ dài dây cung (chord length) hay quãng đường được ra lệnh; với `stationary`, quy ước CV = 0.
 
-```text
-total_arc_error = inverse_residual + target_bias
-```
+### Đo thời gian
 
-The maxima of these components need not add up to the maximum total error. Speed statistics use independently integrated arc-length increments divided by time increments, rather than chord distances or commanded distances. The stationary case uses CV = 0 by convention.
+- `build_seconds_median` gồm: sinh nút và trọng số Gauss (nếu có), tính $g$, tích phân trên từng đoạn con và cộng dồn thành bảng.
+- `lookup_batch_seconds_median` gồm việc ánh xạ toàn bộ lưới thời gian sang tham số; không gồm tính vị trí và vẽ.
+- Giá trị báo cáo là trung vị qua các lần lặp, không có lượt chạy khởi động (warm-up). Lời giải tham chiếu, tính chỉ số, vẽ đồ thị và ghi tệp nằm ngoài phép đo.
 
-### Timing and display effects
+Các đồ thị thang logarit dùng ngưỡng sàn $10^{-16}$; tệp CSV giữ nguyên giá trị gốc.
 
-- `build_seconds_median` includes Gauss node/weight generation where applicable, evaluation of `g`, panel integration, and cumulative table construction.
-- `lookup_batch_seconds_median` measures time-to-parameter mapping for the entire fixed time grid; it excludes position evaluation and rendering.
-- Reference calculations, quality metrics, imports, plotting, and file output are outside both algorithm timers. Reference evaluation counts and costs are recorded separately.
-- Timing reports medians over the requested repetitions, without a separate warmup or CPU-cache flush. Evaluation counts are recorded both per build and across all timed builds.
-- Mathematical errors are evaluated at fixed times independently of GUI FPS. The GUI’s observed frame gap describes update timing; it does not measure end-to-end screen latency or quadrature error.
+## Kết quả có sẵn
 
-Error and build-time plots use the number of `g` evaluations on the horizontal axis. The interpolation-only plot uses `m`. Logarithmic error plots display a floor of `1e-16`; raw CSV values retain zeros and smaller errors. Runtime comparisons also depend on eigensolver overhead, vectorization, and system load.
+Thư mục `results/` chứa 120 cấu hình (6 đường cong × 4 công thức × 5 giá trị $m$) và 9720 mẫu thời gian (81 thời điểm trong 5 s cho mỗi cấu hình). Lời giải tham chiếu của cả sáu đường cong đều vượt qua kiểm tra ổn định.
 
-## Saved results
+Đường cong chữ S với $m = 64$:
 
-The supplied [summary](results/summary.csv) contains **120 configurations**: six curves, four rules, and five panel counts. The [motion data](results/motion.csv) contains **9,720 time samples**, using 81 timestamps over 5 seconds per configuration. The [metadata](results/metadata.json) records five timing repetitions and passing reference-stability checks for all six curves.
-
-For the saved S-curve experiment with `m = 64`:
-
-| Rule | Evaluations of `g` | Length absolute error | Maximum motion arc error |
+| Công thức | Số lần tính $g$ | Sai số độ dài | Sai số chuyển động lớn nhất |
 |---|---:|---:|---:|
-| Gauss 1 | 64 | 9.332e-4 | 1.333e-3 |
-| Gauss 2 | 128 | 7.710e-9 | 1.337e-3 |
-| Trapezoidal | 65 | 1.866e-3 | 1.343e-3 |
-| Simpson | 129 | 1.157e-8 | 1.337e-3 |
+| Gauss 1 | 64 | $9{,}33\cdot10^{-4}$ | $1{,}333\cdot10^{-3}$ |
+| Gauss 2 | 128 | $7{,}71\cdot10^{-9}$ | $1{,}337\cdot10^{-3}$ |
+| Hình thang | 65 | $1{,}87\cdot10^{-3}$ | $1{,}343\cdot10^{-3}$ |
+| Simpson | 129 | $1{,}16\cdot10^{-8}$ | $1{,}337\cdot10^{-3}$ |
 
-The large improvement in length accuracy from Gauss 2 does not translate into a similar improvement in motion accuracy at this grid size: inverse interpolation remains significant. Small differences in total motion error can also result from cancellation between error components. These measurements do not establish that Gauss always wins.
+Nhận xét:
 
-![Saved S-curve benchmark comparing length error, motion error, build time, and interpolation error](results/s_curve.png)
+1. **Độ chính xác của tích phân không quyết định độ chính xác của chuyển động.** Gauss 2 giảm sai số độ dài khoảng $10^5$ lần so với Gauss 1, nhưng sai số chuyển động gần như không đổi. Ở $m = 64$, sai số chủ yếu đến từ nội suy tuyến tính của bảng tra ngược. Trên `nonuniform_line`, sai số chỉ do nội suy giảm khoảng 4 lần mỗi khi $m$ tăng gấp đôi, phù hợp với bậc $O(m^{-2})$ của nội suy tuyến tính.
+2. **Chênh lệch nhỏ giữa các sai số chuyển động không đủ để xếp hạng các công thức,** vì một phần của chúng có thể do các thành phần sai số triệt tiêu lẫn nhau.
+3. **Chuyển động tra bảng đều hơn rõ rệt:** CV tốc độ khoảng $0{,}0055$, so với $0{,}31$ của chuyển động tham số đều.
 
-The saved runtime environment was Python 3.14.10, NumPy 2.5.5, and SciPy 1.18.1 on Linux x86_64. These artifacts document the supplied run; they are not a claim that every later code revision has been benchmarked. Re-run the benchmark to obtain measurements for your checkout and machine.
+Các kết quả này thu được trên một đường cong với một giá trị $m$, nên không chứng minh rằng công thức Gauss luôn tốt hơn.
 
-## Python API and verification
+![Benchmark đường cong chữ S: sai số độ dài, sai số chuyển động, thời gian dựng bảng và sai số nội suy](results/s_curve.png)
 
-The core can be used without opening a window. This example also serves as an analytic smoke check:
+Kết quả được tạo trên Python 3.14.10, NumPy 2.5.5, SciPy 1.18.1, Linux x86_64. Hãy chạy lại benchmark để có số đo ứng với phiên bản mã và máy tính của bạn.
+
+## Thực nghiệm cho báo cáo (mục III)
+
+Ba thực nghiệm của mục III trong báo cáo được tạo bằng một lệnh, chạy dưới một giây:
+
+```bash
+python -m bezier_motion.experiments                                  # cả ba thực nghiệm
+python -m bezier_motion.experiments tn2                              # chỉ một thực nghiệm
+python -m bezier_motion.experiments --output ket_qua_thuc_nghiem.md  # ghi thêm ra tệp
+```
+
+| Thực nghiệm | Câu hỏi |
+|---|---|
+| TN1. Độ chính xác | Phương pháp nào chính xác hơn? Bậc hội tụ có đúng lý thuyết không? |
+| TN2. Chi phí | Để đạt cùng ngưỡng sai số, Gauss tiết kiệm bao nhiêu lần tính hàm? |
+| TN3. Cấu hình | Cùng ngân sách $N = q \times m$, nên tăng số nút Gauss hay số khoảng con? |
+
+Kết quả được in thành bảng Markdown, sẵn để đưa vào báo cáo. Cách đọc kết quả, kết luận tương ứng và những điểm cần tránh khi viết được trình bày trong [THUC_NGHIEM.md](THUC_NGHIEM.md).
+
+## Sử dụng như thư viện Python
+
+Phần tính toán có thể dùng mà không cần mở giao diện. Ví dụ sau đồng thời là một phép kiểm tra giải tích:
 
 ```python
 import numpy as np
@@ -350,51 +285,50 @@ positions = curve.position(t_arc)
 np.testing.assert_allclose(table.length, 3.0, rtol=0, atol=1e-12)
 np.testing.assert_allclose(t_arc, [0.0, 0.5, 1.0], rtol=0, atol=1e-12)
 np.testing.assert_allclose(positions[:, 0], s_target, rtol=0, atol=1e-12)
-
-print(f"Estimated length: {table.length:.6f}")
-print("Arc parameters:", t_arc)
-print("Positions:", positions)
 ```
 
-Expected values are length `3`, parameters `[0, 0.5, 1]`, and positions `[(0, 0), (1.5, 0), (3, 0)]`, up to floating-point rounding.
+- `build_table(curve, m, method, q)`: `method` nhận `"gauss"`, `"trapezoid"` hoặc `"simpson"`; `q` chỉ dùng cho Gauss.
+- `motion_parameters(table, tau, duration)` trả về `(t_uniform, t_arc, s_target)`.
+- `table.inverse(distance)` nhận mảng và cắt giá trị về khoảng $[0, L_\text{est}]$.
+- Ngoài ra còn có `golub_welsch(q)` và `motion_speeds(curve, table, tau, duration)`.
 
-`build_table` accepts `method="gauss"`, `"trapezoid"`, or `"simpson"`; `q` is used for Gauss only. `motion_parameters` returns uniform parameters, lookup parameters, and commanded distances. `table.inverse(distance)` supports arrays and clamps finite distances to the table range. The package also exposes `golub_welsch(q)` and `motion_speeds(curve, table, tau, duration)`.
+Dự án chưa có bộ kiểm thử tự động; việc kiểm chứng dựa trên ví dụ giải tích ở trên và benchmark so với lời giải tham chiếu.
 
-Verification in this checkout consists of the analytic example and the independently referenced benchmark. A standalone automated test suite is not currently included.
-
-## Project structure
+## Cấu trúc mã nguồn
 
 ```text
 bezier_motion/
-├── __init__.py       # Public numerical API; no GUI imports
-├── __main__.py       # python -m bezier_motion entry point
-├── curve.py          # Cubic Bézier geometry and benchmark cases
-├── quadrature.py     # Golub–Welsch, composite rules, evaluation counts
-├── motion.py         # Arc-length table, inverse lookup, motion and speeds
-├── reference.py      # Independent adaptive integration and root finding
-├── benchmark.py      # Measurements, metrics, and data export
-├── plotting.py       # Headless benchmark figures
-├── playback.py       # Monotonic playback state and timing
-├── rendering.py      # Matplotlib rendering and blitting
-└── gui.py            # Interactive desktop interface and controls
-results/              # Supplied CSV data, metadata, and figures
-pyproject.toml        # Packaging, dependencies, and CLI entry points
-README.md             # Setup, usage, methods, and interpretation
+├── __init__.py       # API tính toán công khai; không nhập giao diện
+├── __main__.py       # Điểm vào cho python -m bezier_motion
+├── curve.py          # Hình học Bézier bậc ba và các đường cong mẫu
+├── quadrature.py     # Golub–Welsch, các công thức tổng hợp, đếm số lần tính g
+├── motion.py         # Bảng độ dài cung, tra ngược, tham số chuyển động và tốc độ
+├── reference.py      # Lời giải tham chiếu: tích phân thích nghi và tìm nghiệm
+├── benchmark.py      # Đo đạc, tính chỉ số và xuất dữ liệu
+├── experiments.py    # Ba thực nghiệm của mục III trong báo cáo
+├── plotting.py       # Vẽ đồ thị benchmark (không cần màn hình)
+├── playback.py       # Đồng hồ phát lại đơn điệu
+├── rendering.py      # Vẽ bằng Matplotlib với kỹ thuật blitting
+├── gui.py            # Giao diện desktop Matplotlib và các điều khiển
+├── web.py            # Máy chủ cục bộ cho giao diện trình duyệt (chỉ dùng thư viện chuẩn)
+└── static/
+    └── index.html    # Trang web: vẽ, nhận thao tác và phát lại
+results/              # Dữ liệu CSV, metadata, đồ thị và ảnh giao diện kèm theo
+THUC_NGHIEM.md        # Hướng dẫn chạy và đọc kết quả thực nghiệm mục III
+pyproject.toml        # Đóng gói, phụ thuộc và các lệnh CLI
 ```
 
-The numerical modules are separate from GUI, rendering, and playback concerns. The benchmark calls the numerical core directly rather than driving the interface.
+Các module tính toán tách biệt với giao diện, phần vẽ và phần phát lại; benchmark gọi trực tiếp phần tính toán.
 
-## Limitations
+## Giới hạn
 
-- The application handles one cubic Bézier segment in 2D. Multi-segment paths, 3D, gravity, and machine learning are outside its scope.
-- Production integration uses uniform panels and the inverse table uses linear interpolation. Clenshaw–Curtis and adaptive production partitions are possible extensions, not implemented features. Adaptive integration is used only for the reference.
-- Fine quadrature alone does not guarantee uniform speed. Coarse inverse tables and stationary parameters can cause substantial speed variation; some coarse-grid cases can be less uniform than uniform-parameter motion.
-- Fixed evaluation timestamps can miss extrema between samples. Increasing `--samples` improves temporal coverage without making the result a rigorous bound.
-- Reference tolerance tightening checks numerical stability rather than providing an interval-arithmetic certificate.
-- Manual desktop interaction and end-to-end display latency are not established by the supplied screenshot or by the numerical benchmark.
-- Timing results depend on the machine, dependency versions, and system load. The six example curves do not represent every possible control-point configuration.
+- Chỉ xử lý một đoạn Bézier bậc ba trong mặt phẳng; chưa hỗ trợ đường cong nhiều đoạn (multi-segment curves) hoặc không gian ba chiều.
+- Tích phân dùng phân hoạch đều và bảng tra dùng nội suy tuyến tính. Công thức Clenshaw–Curtis (Clenshaw–Curtis quadrature) và phân hoạch thích nghi (adaptive partition) là hướng mở rộng; tích phân thích nghi hiện chỉ dùng cho lời giải tham chiếu.
+- Tích phân chính xác không bảo đảm tốc độ đều. Khi bảng thưa hoặc đường cong có điểm dừng, tốc độ có thể dao động mạnh; với `cusp` và $m = 4$, chuyển động tra bảng còn kém đều hơn chuyển động tham số đều.
+- Sai số lớn nhất được lấy trên lưới thời gian rời rạc, nên có thể bỏ sót cực trị nằm giữa các mẫu.
+- Thời gian chạy phụ thuộc vào máy, phiên bản thư viện và tải hệ thống. Khoảng cách khung hình hiển thị trong giao diện desktop chỉ phản ánh nhịp cập nhật, không đo độ trễ hiển thị. Sáu đường cong mẫu không đại diện cho mọi cấu hình điểm điều khiển.
 
-## References
+## Tài liệu tham khảo
 
-1. Mark H. Holmes, *Introduction to Scientific Computing and Data Analysis*, Springer, 2016. Section 6.4, *Methods Based on Precision*. [Publisher page](https://link.springer.com/book/10.1007/978-3-319-30256-0).
-2. SciPy documentation: [eigh_tridiagonal](https://docs.scipy.org/doc/scipy/reference/generated/scipy.linalg.eigh_tridiagonal.html), [quad](https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.quad.html), and [brentq](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.brentq.html).
+1. Mark H. Holmes, *Introduction to Scientific Computing and Data Analysis*, Springer, 2016, Mục 6.4 *Methods Based on Precision*. [Trang nhà xuất bản](https://link.springer.com/book/10.1007/978-3-319-30256-0).
+2. Tài liệu SciPy: [eigh_tridiagonal](https://docs.scipy.org/doc/scipy/reference/generated/scipy.linalg.eigh_tridiagonal.html), [quad](https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.quad.html), [brentq](https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.brentq.html).

@@ -12,6 +12,10 @@ dependencies = ["numpy>=1.24", "scipy>=1.10", "matplotlib>=3.7"]
 [project.scripts]
 bezier-lab = "bezier_motion.gui:main"
 bezier-benchmark = "bezier_motion.benchmark:main"
+bezier-web = "bezier_motion.web:main"
 
 [tool.setuptools.packages.find]
 include = ["bezier_motion*"]
+
+[tool.setuptools.package-data]
+bezier_motion = ["static/*.html"]

@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bézier Motion Lab</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f5f7; --panel: #ffffff; --border: #e2e5e9; --text: #18202a; --muted: #66707c;
+    --subtle: #f0f2f5; --grid: #eef1f4; --axis: #c9d0d8; --curve: #1e293b; --polygon: #a3adb9;
+    --point: #ffffff; --point-stroke: #334155;
+    --orange: #ea580c; --blue: #0284c7; --danger: #b42318; --danger-bg: #fef3f2;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1116; --panel: #161b22; --border: #2a313b; --text: #e6e9ee; --muted: #9aa4b1;
+      --subtle: #1d232c; --grid: #1c222a; --axis: #3a4450; --curve: #e2e8f0; --polygon: #5b6675;
+      --point: #161b22; --point-stroke: #cbd5e1;
+      --orange: #fb923c; --blue: #38bdf8; --danger: #fda29b; --danger-bg: #3a1714; --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  button, select, input { font: inherit; color: inherit; }
+  .app { display: grid; grid-template-rows: auto auto 1fr; height: 100vh; }
+  header { display: flex; align-items: baseline; gap: 14px; padding: 14px 20px 12px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; }
+  .error {
+    display: none; margin: 0 20px 12px; padding: 8px 12px; border-radius: 8px;
+    background: var(--danger-bg); color: var(--danger);
+    border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+  }
+  main {
+    display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px;
+    padding: 0 20px 18px; min-height: 0;
+  }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+
+  /* Curve view */
+  .stage { display: grid; grid-template-rows: 1fr auto auto; min-height: 0; overflow: hidden; }
+  .canvas-wrap { position: relative; min-height: 300px; }
+  #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .legend {
+    position: absolute; top: 12px; left: 14px; display: grid; gap: 3px; font-size: 12.5px;
+    padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: color-mix(in srgb, var(--panel) 88%, transparent); pointer-events: none;
+  }
+  .hint { position: absolute; right: 14px; bottom: 10px; color: var(--muted); font-size: 12px; pointer-events: none; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; vertical-align: -1px; }
+  kbd {
+    font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 0 4px; border-radius: 4px;
+    border: 1px solid var(--border); border-bottom-width: 2px; background: var(--subtle);
+  }
+  .transport { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--border); }
+  .btn {
+    border: 1px solid var(--border); background: var(--panel); border-radius: 8px;
+    padding: 7px 12px; cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { background: var(--subtle); }
+  .btn-primary { min-width: 116px; font-weight: 600; background: var(--text); color: var(--panel); border-color: var(--text); }
+  .btn-primary:hover { background: var(--text); opacity: .88; }
+  .progress { flex: 1; height: 6px; border-radius: 999px; background: var(--subtle); overflow: hidden; }
+  .progress > div { width: 0; height: 100%; background: var(--blue); }
+  .time { min-width: 128px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+  /* Side panel */
+  aside { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
+  aside .card { padding: 14px; }
+  h2 {
+    display: flex; align-items: center; margin: 0 0 10px; font-size: 12px; font-weight: 600;
+    letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+  }
+  .badge {
+    margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 11px; letter-spacing: 0;
+    text-transform: none; background: color-mix(in srgb, var(--orange) 14%, var(--panel)); color: var(--orange);
+  }
+  .row { display: flex; gap: 8px; align-items: center; }
+  select { flex: 1; min-width: 0; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); }
+  table.points { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  table.points th, table.points td { padding: 3px 4px; text-align: right; }
+  table.points th { color: var(--muted); font-weight: 500; }
+  table.points th:first-child, table.points td:first-child { text-align: left; }
+  .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .segmented button {
+    padding: 7px 9px; text-align: left; cursor: pointer; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--panel);
+  }
+  .segmented button:hover { background: var(--subtle); }
+  .segmented button[aria-pressed="true"] {
+    border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue);
+    background: color-mix(in srgb, var(--blue) 9%, var(--panel));
+  }
+  .rule-info { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }
+  .slider { margin-top: 14px; }
+  .slider label { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 13px; }
+  .slider output { font-weight: 600; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; margin: 0; accent-color: var(--blue); }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+  .stat span { display: block; color: var(--muted); font-size: 12px; }
+  .stat b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .speed-panel { padding: 10px 14px 10px; border-top: 1px solid var(--border); }
+  .speed-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+  .speed-head h2 { margin: 0; }
+  .chart-legend { display: flex; flex-wrap: wrap; gap: 12px; color: var(--muted); font-size: 12px; }
+  .swatch { display: inline-block; width: 14px; height: 3px; margin-right: 6px; border-radius: 2px; vertical-align: 3px; }
+  .swatch.dashed { height: 0; border-top: 2px dashed var(--muted); border-radius: 0; }
+  #speed { display: block; width: 100%; height: 150px; margin-top: 6px; }
+  .note { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+
+  @media (max-width: 900px) {
+    .app { height: auto; }
+    main { grid-template-columns: 1fr; }
+    .canvas-wrap { height: 62vh; }
+    aside { overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Bézier Motion Lab</h1>
+    <p>Chuyển động đều trên đường cong Bézier bậc ba bằng bảng độ dài cung</p>
+  </header>
+  <div class="error" id="error" role="alert"></div>
+  <main>
+    <section class="card stage">
+      <div class="canvas-wrap" id="sceneWrap">
+        <canvas id="scene" aria-label="Đường cong Bézier, các điểm điều khiển và hai điểm chuyển động"></canvas>
+        <div class="legend">
+          <div><span class="dot" style="background: var(--orange)"></span>Tham số đều: t tăng đều theo thời gian</div>
+          <div><span class="dot" style="background: var(--blue)"></span>Tra bảng độ dài cung: quãng đường tăng đều</div>
+        </div>
+        <div class="hint">Kéo P0–P3 để đổi hình dạng · giữ <kbd>Shift</kbd> để bám lưới · <kbd>Space</kbd> chạy/dừng · <kbd>R</kbd> về đầu</div>
+      </div>
+      <div class="transport">
+        <button class="btn btn-primary" id="play" type="button">▶ Chạy</button>
+        <button class="btn" id="restart" type="button" title="Về thời điểm τ = 0">↺ Về đầu</button>
+        <div class="progress" aria-hidden="true"><div id="progress"></div></div>
+        <div class="time" id="time">τ = 0.00 / 5.00 s</div>
+      </div>
+      <div class="speed-panel">
+        <div class="speed-head">
+          <h2>Tốc độ tức thời</h2>
+          <div class="chart-legend">
+            <span><span class="swatch" style="background: var(--orange)"></span>Tham số đều</span>
+            <span><span class="swatch" style="background: var(--blue)"></span>Tra bảng</span>
+            <span><span class="swatch dashed"></span>Mục tiêu L/T</span>
+          </div>
+        </div>
+        <canvas id="speed" aria-label="Đồ thị tốc độ tức thời theo thời gian"></canvas>
+        <p class="note">t: tham số đường cong · τ: thời gian mô phỏng. Tốc độ tính bằng quy tắc đạo hàm hàm hợp; tại các nút của bảng tra dùng đạo hàm một phía.</p>
+      </div>
+    </section>
+
+    <aside>
+      <section class="card">
+        <h2>Đường cong <span class="badge" id="modified" hidden>đã chỉnh</span></h2>
+        <div class="row">
+          <select id="preset" aria-label="Đường cong mẫu"></select>
+          <button class="btn" id="resetCurve" type="button" title="Đưa các điểm điều khiển về đường cong mẫu">Đặt lại</button>
+        </div>
+        <table class="points">
+          <thead><tr><th>Điểm</th><th>x</th><th>y</th></tr></thead>
+          <tbody id="points"></tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <h2>Tính độ dài cung</h2>
+        <div class="segmented" id="rules" role="group" aria-label="Công thức tích phân"></div>
+        <p class="rule-info" id="ruleInfo"></p>
+        <div class="slider">
+          <label for="m">Số khoảng con m <output id="mOut" for="m"></output></label>
+          <input type="range" id="m">
+        </div>
+        <div class="slider">
+          <label for="duration">Thời gian hoàn thành T <output id="durationOut" for="duration"></output></label>
+          <input type="range" id="duration">
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Kết quả</h2>
+        <div class="stats">
+          <div class="stat"><span>Độ dài ước lượng L</span><b id="statLength">–</b></div>
+          <div class="stat"><span>Tốc độ mục tiêu v = L/T</span><b id="statSpeed">–</b></div>
+          <div class="stat"><span>Số lần tính g</span><b id="statEvals">–</b></div>
+          <div class="stat"><span>Số nút Gauss q</span><b id="statQ">–</b></div>
+          <div class="stat"><span>Tham số tra được t</span><b id="statT">–</b></div>
+          <div class="stat"><span>Quãng đường mục tiêu s</span><b id="statS">–</b></div>
+        </div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script>
+"use strict";
+
+// Every number shown here comes from the Python server (/api/compute).
+// The page only draws, handles input and plays back the sampled motion.
+
+const PRESETS = [
+  ["s_curve", "Chữ S"],
+  ["loop", "Vòng khép kín"],
+  ["cusp", "Điểm lùi (cusp)"],
+  ["uniform_line", "Đường thẳng, tham số đều"],
+  ["nonuniform_line", "Đường thẳng, tham số không đều"],
+  ["stationary", "Suy biến: 4 điểm trùng nhau"],
+];
+const RULES = {
+  gauss1: ["Gauss 1", "Gauss–Legendre 1 điểm, chính là công thức trung điểm · bậc chính xác 1 · m lần tính g"],
+  gauss2: ["Gauss 2", "Gauss–Legendre 2 điểm · bậc chính xác 3 · 2m lần tính g"],
+  trapezoid: ["Hình thang", "Công thức hình thang · bậc chính xác 1 · m + 1 lần tính g"],
+  simpson: ["Simpson", "Simpson trên từng khoảng con · bậc chính xác 3 · 2m + 1 lần tính g"],
+};
+const HIT_RADIUS = { mouse: 18, pen: 18, touch: 28 };
+const COORD_DIGITS = 2;
+
+const $ = (id) => document.getElementById(id);
+const scene = $("scene");
+const sceneCtx = scene.getContext("2d");
+const speedCanvas = $("speed");
+const speedCtx = speedCanvas.getContext("2d");
+
+const state = {
+  config: null, preset: "s_curve", points: [], modified: false,
+  rule: "gauss2", m: 64, duration: 5,
+  result: null, view: null, drag: null, hover: null,
+  playing: false, elapsed: 0, anchor: 0,
+  inFlight: false, pending: false, dirty: true,
+};
+let colors = {};
+
+// ---------- helpers ----------
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+const round = (v, digits) => Number(v.toFixed(digits)) + 0;   // "+ 0" turns -0 into 0
+const formatTick = (v) => (Math.abs(v) < 1e-9 ? "0" : String(Number(v.toPrecision(10))));
+
+function niceStep(raw) {
+  if (!(raw > 0)) return 1;
+  const power = Math.pow(10, Math.floor(Math.log10(raw)));
+  const f = raw / power;
+  return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * power;
+}
+
+function readColors() {
+  const css = getComputedStyle(document.documentElement);
+  for (const name of ["panel", "text", "muted", "grid", "axis", "curve", "polygon", "point",
+                      "point-stroke", "orange", "blue"]) {
+    colors[name] = css.getPropertyValue("--" + name).trim();
+  }
+  state.dirty = true;
+}
+
+function fitCanvas(canvas, ctx) {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const width = Math.max(1, Math.round(rect.width * dpr));
+  const height = Math.max(1, Math.round(rect.height * dpr));
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { w: rect.width, h: rect.height };
+}
+
+function showError(message) {
+  const box = $("error");
+  box.textContent = message;
+  box.style.display = message ? "block" : "none";
+}
+
+// ---------- playback (same rules as playback.py) ----------
+const now = () => performance.now() / 1000;
+function currentTau() {
+  return state.playing ? Math.min(state.duration, state.elapsed + now() - state.anchor) : state.elapsed;
+}
+function startPlayback() {
+  if (state.elapsed >= state.duration) state.elapsed = 0;
+  state.anchor = now();
+  state.playing = true;
+}
+function pausePlayback() {
+  state.elapsed = currentTau();
+  state.playing = false;
+}
+function restartPlayback() {           // back to τ = 0, keeps playing if it was playing
+  state.elapsed = 0;
+  state.anchor = now();
+  state.dirty = true;
+  updatePlayButton();
+}
+function stopPlayback() {
+  state.playing = false;
+  state.elapsed = 0;
+  state.dirty = true;
+  updatePlayButton();
+}
+function togglePlayback() {
+  if (state.playing) pausePlayback(); else startPlayback();
+  state.dirty = true;
+  updatePlayButton();
+}
+function updatePlayButton() {
+  const tau = currentTau();
+  $("play").textContent = state.playing ? "❚❚ Tạm dừng"
+    : tau >= state.duration ? "▶ Chạy lại" : tau > 0 ? "▶ Tiếp tục" : "▶ Chạy";
+}
+
+// ---------- server ----------
+function requestCompute() {
+  state.pending = true;
+  if (!state.inFlight) sendCompute();
+}
+
+async function sendCompute() {
+  state.pending = false;
+  state.inFlight = true;
+  const body = { points: state.points, rule: state.rule, m: state.m, duration: state.duration };
+  try {
+    const response = await fetch("/api/compute", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || response.statusText);
+    state.result = data;
+    showError("");
+    updateStaticStats();
+  } catch (error) {
+    showError(error instanceof TypeError
+      ? "Mất kết nối tới máy chủ Python. Hãy chạy lại: python -m bezier_motion.web"
+      : "Không tính được: " + error.message);
+  } finally {
+    state.inFlight = false;
+    state.dirty = true;
+    if (state.pending) sendCompute();
+  }
+}
+
+// ---------- view and coordinates ----------
+function fitView() {
+  const xs = state.points.map((p) => p[0]);
+  const ys = state.points.map((p) => p[1]);
+  const xmin = Math.min(...xs), xmax = Math.max(...xs), ymin = Math.min(...ys), ymax = Math.max(...ys);
+  const pad = 0.12 * Math.max(xmax - xmin, ymax - ymin, 2);
+  state.view = {
+    cx: (xmin + xmax) / 2, cy: (ymin + ymax) / 2,
+    hx: Math.max((xmax - xmin) / 2, 1) + pad, hy: Math.max((ymax - ymin) / 2, 1) + pad,
+  };
+  state.dirty = true;
+}
+
+function sceneTransform(size) {
+  const box = { left: 28, right: size.w - 28, top: 30, bottom: size.h - 34 };
+  const v = state.view;
+  const scale = Math.max(1e-6, Math.min((box.right - box.left) / (2 * v.hx), (box.bottom - box.top) / (2 * v.hy)));
+  const ox = (box.left + box.right) / 2, oy = (box.top + box.bottom) / 2;
+  return {
+    size, box, scale,
+    x: (x) => ox + (x - v.cx) * scale,
+    y: (y) => oy - (y - v.cy) * scale,
+    wx: (sx) => v.cx + (sx - ox) / scale,
+    wy: (sy) => v.cy - (sy - oy) / scale,
+  };
+}
+
+function eventPoint(event) {
+  const rect = scene.getBoundingClientRect();
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+}
+
+function hitTest(event) {
+  const t = sceneTransform(fitCanvas(scene, sceneCtx));
+  const p = eventPoint(event);
+  const radius = HIT_RADIUS[event.pointerType] || HIT_RADIUS.mouse;
+  let best = null, bestDistance = radius;
+  state.points.forEach(([x, y], i) => {
+    const d = Math.hypot(t.x(x) - p.x, t.y(y) - p.y);
+    if (d <= bestDistance) { best = i; bestDistance = d; }
+  });
+  return best;
+}
+
+// ---------- drawing ----------
+function sampleAt(samples, tau, duration) {
+  const n = samples.length - 1;
+  const f = clamp(tau / duration, 0, 1) * n;
+  const i = Math.min(Math.floor(f), n - 1), a = f - i;
+  const p = samples[i], q = samples[i + 1];
+  return Array.isArray(p) ? [p[0] + a * (q[0] - p[0]), p[1] + a * (q[1] - p[1])] : p + a * (q - p);
+}
+
+function drawGrid(ctx, t) {
+  const { w, h } = t.size;
+  const x0 = t.wx(0), x1 = t.wx(w), y0 = t.wy(h), y1 = t.wy(0);
+  const step = niceStep((x1 - x0) / 12);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = colors.grid;
+  ctx.beginPath();
+  for (let k = Math.ceil(x0 / step); k * step <= x1; k++) {
+    const sx = Math.round(t.x(k * step)) + 0.5;
+    ctx.moveTo(sx, 0); ctx.lineTo(sx, h);
+  }
+  for (let k = Math.ceil(y0 / step); k * step <= y1; k++) {
+    const sy = Math.round(t.y(k * step)) + 0.5;
+    ctx.moveTo(0, sy); ctx.lineTo(w, sy);
+  }
+  ctx.stroke();
+
+  // Axes through the origin; their labels stay on screen when the origin is not.
+  const axisX = clamp(t.x(0), 0, w), axisY = clamp(t.y(0), 0, h);
+  ctx.strokeStyle = colors.axis;
+  ctx.beginPath();
+  if (t.x(0) >= 0 && t.x(0) <= w) { ctx.moveTo(Math.round(axisX) + 0.5, 0); ctx.lineTo(Math.round(axisX) + 0.5, h); }
+  if (t.y(0) >= 0 && t.y(0) <= h) { ctx.moveTo(0, Math.round(axisY) + 0.5); ctx.lineTo(w, Math.round(axisY) + 0.5); }
+  ctx.stroke();
+
+  ctx.fillStyle = colors.muted;
+  ctx.font = "11px system-ui, sans-serif";
+  const labelY = clamp(axisY + 14, 14, h - 6);
+  ctx.textAlign = "center";
+  for (let k = Math.ceil(x0 / step); k * step <= x1; k++) {
+    const sx = t.x(k * step);
+    if (k !== 0 && sx > 16 && sx < w - 16) ctx.fillText(formatTick(k * step), sx, labelY);
+  }
+  const labelX = clamp(axisX - 6, 26, w - 4);
+  ctx.textAlign = "right";
+  for (let k = Math.ceil(y0 / step); k * step <= y1; k++) {
+    const sy = t.y(k * step);
+    if (k !== 0 && sy > 12 && sy < h - 8) ctx.fillText(formatTick(k * step), labelX, sy + 4);
+  }
+  return step;
+}
+
+function pointLabels(points) {
+  const groups = [];
+  points.forEach((p, i) => {
+    const group = groups.find((g) => g.p[0] === p[0] && g.p[1] === p[1]);
+    if (group) group.ids.push(i); else groups.push({ p, ids: [i] });
+  });
+  return groups.map((g) => ({ p: g.p, text: g.ids.map((i) => "P" + i).join(" = ") }));
+}
+
+function drawMarker(ctx, x, y, radius, color, alpha) {
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(x, y, radius, 0, 2 * Math.PI); ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = colors.panel;
+  ctx.stroke();
+}
+
+function drawScene(tau) {
+  const size = fitCanvas(scene, sceneCtx);
+  const ctx = sceneCtx, t = sceneTransform(size);
+  ctx.clearRect(0, 0, size.w, size.h);
+  ctx.fillStyle = colors.panel;
+  ctx.fillRect(0, 0, size.w, size.h);
+  drawGrid(ctx, t);
+
+  const P = state.points.map(([x, y]) => [t.x(x), t.y(y)]);
+  ctx.setLineDash([5, 5]);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = colors.polygon;
+  ctx.beginPath();
+  P.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // The canvas draws the cubic Bézier exactly from its four control points.
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = colors.curve;
+  ctx.beginPath();
+  ctx.moveTo(...P[0]);
+  ctx.bezierCurveTo(...P[1], ...P[2], ...P[3]);
+  ctx.stroke();
+
+  const r = state.result;
+  if (r) {
+    // At τ = 0 both markers are at B(0) = P0, also while a new result is on its way.
+    const atStart = tau === 0;
+    const pu = atStart ? state.points[0] : sampleAt(r.trajectory.uniform, tau, r.duration);
+    const pa = atStart ? state.points[0] : sampleAt(r.trajectory.arc, tau, r.duration);
+    drawMarker(ctx, t.x(pu[0]), t.y(pu[1]), 11, colors.orange, 0.85);
+    drawMarker(ctx, t.x(pa[0]), t.y(pa[1]), 7, colors.blue, 1);
+  }
+
+  state.points.forEach(([x, y], i) => {
+    const active = i === state.drag || (state.drag === null && i === state.hover);
+    ctx.fillStyle = colors.point;
+    ctx.strokeStyle = active ? colors.blue : colors["point-stroke"];
+    ctx.lineWidth = active ? 3 : 2;
+    ctx.beginPath(); ctx.arc(t.x(x), t.y(y), active ? 9 : 7, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+  });
+  ctx.font = "600 12px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.lineWidth = 4;
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = colors.panel;
+  ctx.fillStyle = colors.text;
+  for (const label of pointLabels(state.points)) {
+    const lx = t.x(label.p[0]) + 12, ly = t.y(label.p[1]) - 10;
+    ctx.strokeText(label.text, lx, ly);
+    ctx.fillText(label.text, lx, ly);
+  }
+}
+
+function drawSpeed(tau) {
+  const size = fitCanvas(speedCanvas, speedCtx);
+  const ctx = speedCtx, r = state.result;
+  ctx.clearRect(0, 0, size.w, size.h);
+  if (!r) return;
+  const pad = { l: 42, r: 10, t: 8, b: 24 };
+  const T = r.duration, S = r.speed;
+  let ymax = 1.1 * Math.max(r.target_speed, ...S.uniform, ...S.arc);
+  if (!(ymax > 0)) ymax = 1;
+  const X = (tt) => pad.l + (tt / T) * (size.w - pad.l - pad.r);
+  const Y = (v) => size.h - pad.b - (v / ymax) * (size.h - pad.t - pad.b);
+
+  ctx.font = "11px system-ui, sans-serif";
+  ctx.fillStyle = colors.muted;
+  ctx.strokeStyle = colors.grid;
+  ctx.lineWidth = 1;
+  const ystep = niceStep(ymax / 4);
+  ctx.textAlign = "right";
+  for (let k = 0; k * ystep <= ymax; k++) {
+    const y = Math.round(Y(k * ystep)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(size.w - pad.r, y); ctx.stroke();
+    ctx.fillText(formatTick(k * ystep), pad.l - 6, y + 4);
+  }
+  const xstep = niceStep(T / 5);
+  ctx.textAlign = "center";
+  for (let k = 0; k * xstep <= T + 1e-9; k++) ctx.fillText(formatTick(k * xstep), X(k * xstep), size.h - 8);
+  ctx.textAlign = "right";
+  ctx.fillText("τ [s]", size.w - pad.r, size.h - pad.b - 4);
+
+  ctx.setLineDash([5, 4]);
+  ctx.strokeStyle = colors.muted;
+  ctx.beginPath(); ctx.moveTo(X(0), Y(r.target_speed)); ctx.lineTo(X(T), Y(r.target_speed)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.lineWidth = 2;
+  for (const [values, color] of [[S.uniform, colors.orange], [S.arc, colors.blue]]) {
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    values.forEach((v, i) => (i ? ctx.lineTo(X(S.tau[i]), Y(v)) : ctx.moveTo(X(S.tau[i]), Y(v))));
+    ctx.stroke();
+  }
+
+  const cursor = clamp(tau, 0, T);
+  ctx.strokeStyle = colors.axis;
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(X(cursor), pad.t); ctx.lineTo(X(cursor), size.h - pad.b); ctx.stroke();
+}
+
+// ---------- panels ----------
+function updatePointsTable() {
+  $("points").innerHTML = state.points
+    .map(([x, y], i) => `<tr><td>P${i}</td><td>${x.toFixed(COORD_DIGITS)}</td><td>${y.toFixed(COORD_DIGITS)}</td></tr>`)
+    .join("");
+  $("modified").hidden = !state.modified;
+}
+
+function updateStaticStats() {
+  const r = state.result;
+  if (!r) return;
+  $("statLength").textContent = r.length.toFixed(8);
+  $("statSpeed").textContent = r.target_speed.toFixed(6);
+  $("statEvals").textContent = r.evaluations;
+  $("statQ").textContent = r.q === null ? "—" : r.q;
+}
+
+function updateLive(tau) {
+  const r = state.result;
+  $("time").textContent = `τ = ${tau.toFixed(2)} / ${state.duration.toFixed(2)} s`;
+  $("progress").style.width = `${(100 * clamp(tau / state.duration, 0, 1)).toFixed(2)}%`;
+  if (r) {
+    $("statT").textContent = sampleAt(r.trajectory.t_arc, tau, r.duration).toFixed(5);
+    $("statS").textContent = sampleAt(r.trajectory.s_target, tau, r.duration).toFixed(5);
+  }
+}
+
+function selectRule(name) {
+  state.rule = name;
+  for (const button of $("rules").children) button.setAttribute("aria-pressed", String(button.dataset.rule === name));
+  $("ruleInfo").textContent = (RULES[name] || [name, ""])[1];
+}
+
+function loadPreset(name) {
+  state.preset = name;
+  state.points = state.config.curves[name].map((p) => p.slice());
+  state.modified = false;
+  state.hover = null;
+  $("preset").value = name;
+  fitView();
+  stopPlayback();
+  updatePointsTable();
+  requestCompute();
+}
+
+// ---------- input ----------
+function onPointerDown(event) {
+  if (event.button !== 0 || !state.view) return;
+  const index = hitTest(event);
+  if (index === null) return;
+  event.preventDefault();
+  state.drag = index;
+  scene.setPointerCapture(event.pointerId);
+  scene.style.cursor = "grabbing";
+  stopPlayback();
+}
+
+function onPointerMove(event) {
+  if (!state.view) return;
+  if (state.drag === null) {
+    const hover = hitTest(event);
+    if (hover !== state.hover) { state.hover = hover; state.dirty = true; }
+    scene.style.cursor = hover === null ? "default" : "grab";
+    return;
+  }
+  const t = sceneTransform(fitCanvas(scene, sceneCtx));
+  const p = eventPoint(event);
+  let x = t.wx(clamp(p.x, t.box.left, t.box.right));
+  let y = t.wy(clamp(p.y, t.box.top, t.box.bottom));
+  if (event.shiftKey) {
+    const step = niceStep((t.wx(t.size.w) - t.wx(0)) / 12) / 2;
+    x = Math.round(x / step) * step;
+    y = Math.round(y / step) * step;
+  }
+  state.points[state.drag] = [round(x, COORD_DIGITS), round(y, COORD_DIGITS)];
+  state.modified = true;
+  state.dirty = true;
+  updatePointsTable();
+  requestCompute();
+}
+
+function onPointerUp() {
+  if (state.drag === null) return;
+  state.drag = null;
+  scene.style.cursor = "grab";
+  // Refit only when a point reaches the border, so the view stays still otherwise.
+  const t = sceneTransform(fitCanvas(scene, sceneCtx));
+  const nearBorder = state.points.some(([x, y]) =>
+    t.x(x) < t.box.left + 8 || t.x(x) > t.box.right - 8 || t.y(y) < t.box.top + 8 || t.y(y) > t.box.bottom - 8);
+  if (nearBorder) fitView();
+  state.dirty = true;
+  requestCompute();
+}
+
+function onKey(event) {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  if (["INPUT", "SELECT", "TEXTAREA", "BUTTON"].includes(event.target.tagName)) return;
+  if (event.code === "Space") { event.preventDefault(); togglePlayback(); }
+  else if (event.key === "r" || event.key === "R") restartPlayback();
+}
+
+// ---------- main loop ----------
+function frame() {
+  let tau = currentTau();
+  if (state.playing && tau >= state.duration) {
+    state.playing = false;
+    state.elapsed = tau = state.duration;
+    updatePlayButton();
+    state.dirty = true;
+  }
+  if (state.playing || state.dirty) {
+    state.dirty = false;
+    drawScene(tau);
+    drawSpeed(tau);
+    updateLive(tau);
+  }
+  requestAnimationFrame(frame);
+}
+
+async function init() {
+  readColors();
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", readColors);
+  try {
+    const response = await fetch("/api/config");
+    state.config = await response.json();
+  } catch (error) {
+    showError("Không kết nối được tới máy chủ Python. Hãy mở trang bằng lệnh: python -m bezier_motion.web");
+    return;
+  }
+  const { curves, rules, defaults, ranges } = state.config;
+
+  const known = PRESETS.filter(([name]) => name in curves);
+  const extra = Object.keys(curves).filter((name) => !PRESETS.some(([n]) => n === name)).map((n) => [n, n]);
+  $("preset").innerHTML = [...known, ...extra].map(([name, label]) => `<option value="${name}">${label}</option>`).join("");
+
+  $("rules").innerHTML = rules.map(({ name, label }) =>
+    `<button type="button" data-rule="${name}" aria-pressed="false">${(RULES[name] || [label])[0]}</button>`).join("");
+
+  const m = $("m"), duration = $("duration");
+  [m.min, m.max, m.step] = [ranges.m[0], ranges.m[1], 1];
+  [duration.min, duration.max, duration.step] = ranges.duration;
+  state.m = defaults.m;
+  state.duration = defaults.duration;
+  m.value = state.m;
+  duration.value = state.duration;
+  $("mOut").textContent = state.m;
+  $("durationOut").textContent = `${state.duration.toFixed(2)} s`;
+  selectRule(defaults.rule);
+
+  $("preset").addEventListener("change", (event) => loadPreset(event.target.value));
+  $("resetCurve").addEventListener("click", (event) => { loadPreset(state.preset); event.currentTarget.blur(); });
+  $("rules").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-rule]");
+    if (!button) return;
+    selectRule(button.dataset.rule);
+    button.blur();
+    restartPlayback();
+    requestCompute();
+  });
+  m.addEventListener("input", () => {
+    state.m = Number(m.value);
+    $("mOut").textContent = state.m;
+    restartPlayback();
+    requestCompute();
+  });
+  duration.addEventListener("input", () => {
+    state.duration = Number(duration.value);
+    $("durationOut").textContent = `${state.duration.toFixed(2)} s`;
+    restartPlayback();
+    requestCompute();
+  });
+  $("play").addEventListener("click", togglePlayback);
+  $("restart").addEventListener("click", (event) => { restartPlayback(); event.currentTarget.blur(); });
+  scene.addEventListener("pointerdown", onPointerDown);
+  scene.addEventListener("pointermove", onPointerMove);
+  scene.addEventListener("pointerup", onPointerUp);
+  scene.addEventListener("pointercancel", onPointerUp);
+  scene.addEventListener("pointerleave", () => {
+    if (state.drag === null && state.hover !== null) { state.hover = null; state.dirty = true; }
+  });
+  document.addEventListener("keydown", onKey);
+  new ResizeObserver(() => { state.dirty = true; }).observe($("sceneWrap"));
+  new ResizeObserver(() => { state.dirty = true; }).observe(speedCanvas);
+
+  loadPreset(curves[defaults.curve] ? defaults.curve : Object.keys(curves)[0]);
+  requestAnimationFrame(frame);
+}
+
+init();
+</script>
+</body>
+</html>
